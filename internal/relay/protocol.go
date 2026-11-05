@@ -46,6 +46,9 @@ func buildPassthroughRequest(ctx context.Context, format llm.APIFormat, raw *htt
 		Auth:      probe.Auth,
 		APIFormat: format.String(),
 	}, raw)
+	if userAgent := raw.Headers.Get("User-Agent"); userAgent != "" {
+		request.Headers.Set("User-Agent", userAgent)
+	}
 	request, err = httpclient.FinalizeAuthHeaders(request)
 	if err != nil {
 		return nil, err

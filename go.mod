@@ -1,6 +1,6 @@
 module github.com/bestruirui/octopus
 
-go 1.26.4
+go 1.26.10
 
 require (
 	github.com/cespare/xxhash/v2 v2.3.0
@@ -11,10 +11,11 @@ require (
 	github.com/gin-gonic/gin v1.12.0
 	github.com/glebarez/sqlite v1.11.0
 	github.com/golang-jwt/jwt/v5 v5.3.1
-	github.com/looplj/axonhub/llm v0.0.0-20261005144853-5c78997798b4
+	github.com/looplj/axonhub/llm v0.0.0-20261022142814-128e5d7f533e
 	github.com/samber/lo v1.53.0
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/viper v1.21.0
+	github.com/tidwall/gjson v1.19.0
 	github.com/tidwall/sjson v1.2.5
 	golang.org/x/crypto v0.57.0
 	golang.org/x/mod v0.41.0
@@ -95,7 +96,6 @@ require (
 	github.com/stretchr/objx v0.5.3 // indirect
 	github.com/stretchr/testify v1.12.1 // indirect
 	github.com/subosito/gotenv v1.6.0 // indirect
-	github.com/tidwall/gjson v1.19.0 // indirect
 	github.com/tidwall/match v1.2.0 // indirect
 	github.com/tidwall/pretty v1.2.2 // indirect
 	github.com/tmaxmax/go-sse v0.11.0 // indirect
