@@ -12,6 +12,17 @@
 
 > This is a maintained fork of [bestruirui/octopus](https://github.com/bestruirui/octopus), including channel request transforms. Updates default to `NickJerome/octopus`. Publish a release in this repository before using the download links or container image below. See the [fork maintenance guide (Chinese)](docs/fork-maintenance.md) for releases, migration and upstream merges.
 
+## ❤️ Sponsors
+
+<table>
+
+<tr>
+<td width="180"><a href="https://mozhenzhen.com/go/octopus"><img src="assets/partners/logos/mozhenzhen_zh.png" alt="Mozhenzhen" width="150"></a></td>
+<td>Thanks to Mozhenzhen for sponsoring this project! Don't overpay for AI: compare prices, verify authenticity, and check for degraded performance for free at <a href="https://mozhenzhen.com/go/octopus">mozhenzhen.com</a>.</td>
+</tr>
+
+</table>
+
 
 ## ✨ Features
 

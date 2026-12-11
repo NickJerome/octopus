@@ -12,6 +12,17 @@
 
 > 本仓库是基于 [bestruirui/octopus](https://github.com/bestruirui/octopus) 持续维护的自有版本，包含渠道请求转换功能。程序默认从 `NickJerome/octopus` 检查更新。首次使用下方下载链接或镜像前，需先发布本仓库的版本。维护、发布与迁移步骤见 [自有版本维护指南](docs/fork-maintenance.md)。
 
+## ❤️赞助商
+
+<table>
+
+<tr>
+<td width="180"><a href="https://mozhenzhen.com/go/octopus"><img src="assets\partners\logos\mozhenzhen_zh.png" alt="模真真" width="150"></a></td>
+<td>感谢 模真真 赞助了本项目! 买 AI 别花冤枉钱！比价、验真、查降智，免费查：<a href="https://mozhenzhen.com/go/octopus">mozhenzhen.com</a></td>
+</tr>
+
+</table>
+
 
 ## ✨ 特性
 
