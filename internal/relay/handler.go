@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"net/http"
@@ -109,11 +110,23 @@ func Forward(format llm.APIFormat) gin.HandlerFunc {
 
 			// 手动模式取人工指定的成员, 故障转移模式按优先级选择未禁用且不在冷却中的成员。
 			// 设置了最大上下文限制的渠道, 若本次估算 Token 超出其限制则直接排除。
-			// 没有目标时等待重新选择, 期间人工切换渠道, 调整渠道最大上下文或成员冷却到期即可让请求继续。
+			// 若排除上下文超限成员后已无任何符合上下文限制的目标(手动模式指定成员超限, 或故障转移模式全部成员超限),
+			// 立即返回上下文超限错误而不空转等待; 若仍有符合上下文限制的成员只是暂时冷却中, 保持等待重试。
 			item := pickGroupItemSkipping(group, func(it model.GroupItem) bool {
 				return itemExceedsContext(it, estimatedTokens)
 			})
 			if item.ID == 0 {
+				if contextExceedsAllTargets(group, estimatedTokens) {
+					msg := fmt.Sprintf("context length exceeded: estimated input (%d tokens) exceeds max context limit of all selectable channels in group %q", estimatedTokens, metadata.Model)
+					request.markFailed(errors.New(msg), "", nil)
+					response := inbound.TransformError(c.Request.Context(), &llm.ResponseError{
+						StatusCode: http.StatusBadRequest,
+						Detail:     llm.ErrorDetail{Message: msg, Type: "invalid_request_error", Code: "context_length_exceeded"},
+					})
+					c.Data(response.StatusCode, "application/json", response.Body)
+					c.Abort()
+					return
+				}
 				if !request.wait(ctx, group.RelayConfig.MemberRetryIntervalSeconds) {
 					return
 				}
@@ -419,6 +432,28 @@ func itemExceedsContext(item model.GroupItem, estimatedTokens int64) bool {
 		return false
 	}
 	return channel.MaxContextLimit > 0 && estimatedTokens > channel.MaxContextLimit
+}
+
+// contextExceedsAllTargets 判断本次请求是否因为上下文限制而无任何可选目标, 应当立即失败返回而非继续等待。
+// 手动模式仅在人工已指定成员且该成员超限时成立(未指定成员属于分组本身未就绪, 保持原有等待逻辑);
+// 故障转移模式在分组存在可用成员但全部超出各自最大上下文限制时成立(仍有未超限成员在冷却时返回 false 继续等待)。
+func contextExceedsAllTargets(group model.Group, estimatedTokens int64) bool {
+	if len(group.Items) == 0 {
+		return false
+	}
+	if group.Mode == model.GroupModeManual {
+		if group.ActiveItemID == 0 {
+			return false
+		}
+		active := itemOf(group, group.ActiveItemID)
+		return active.ID != 0 && itemExceedsContext(active, estimatedTokens)
+	}
+	for _, it := range group.Items {
+		if !itemExceedsContext(it, estimatedTokens) {
+			return false
+		}
+	}
+	return true
 }
 
 // rejectRequest 以客户端协议的错误格式返回请求级失败, 用于尚未登记状态因而无需定稿的请求。

@@ -111,10 +111,10 @@ func estimateMessage(msg *llm.Message) int {
 			n += EstimateText(tc.ResponseCustomToolCall.Name) + EstimateText(tc.ResponseCustomToolCall.Input)
 		}
 	}
-	if msg.ReasoningContent != nil {
+	// 出站转换器对 ReasoningContent 与 Reasoning 二选一发送（前者优先，后者兜底），估算同样只计一次。
+	if msg.ReasoningContent != nil && *msg.ReasoningContent != "" {
 		n += EstimateText(*msg.ReasoningContent)
-	}
-	if msg.Reasoning != nil {
+	} else if msg.Reasoning != nil {
 		n += EstimateText(*msg.Reasoning)
 	}
 	for _, item := range msg.ReasoningItems {
