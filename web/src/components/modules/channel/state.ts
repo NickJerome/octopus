@@ -20,6 +20,7 @@ export type ChannelFormState = {
     param_override: string;
     request_transform: string;
     match_regex: string;
+    max_context_limit: number;
 };
 
 // grantKey 生成授权在状态里的键; 分隔符取 \0, 模型名与凭据名都不会含它。
@@ -44,6 +45,7 @@ export const emptyFormState: ChannelFormState = {
     param_override: '',
     request_transform: '',
     match_regex: '',
+    max_context_limit: 0,
 };
 
 // fromChannel 把渠道完整配置还原为表单状态; 授权读写都按名称, 直接建索引即可。
@@ -65,6 +67,7 @@ export function fromChannel(channel: ChannelDetail): ChannelFormState {
         param_override: channel.param_override,
         request_transform: channel.request_transform ? JSON.stringify(channel.request_transform, null, 2) : '',
         match_regex: channel.match_regex,
+        max_context_limit: channel.max_context_limit ?? 0,
     };
 }
 
@@ -85,6 +88,7 @@ export function toChannelConfig(state: ChannelFormState) {
         param_override: state.param_override.trim(),
         request_transform: validTransform(state.request_transform),
         match_regex: state.match_regex.trim(),
+        max_context_limit: Number.isFinite(state.max_context_limit) && state.max_context_limit >= 0 ? Math.trunc(state.max_context_limit) : 0,
     };
 }
 

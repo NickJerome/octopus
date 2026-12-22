@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { parseTransform } from '@/api/request-transform';
-import { ChevronLeft, Plus, Trash2 } from 'lucide-react';
+import { ChevronLeft, HelpCircle, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTranslations } from 'use-intl';
 import {
@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { FormGrants } from './FormGrants';
 import { FormKeys } from './FormKeys';
 import { FormTransform } from './FormTransform';
@@ -244,6 +245,34 @@ function ChannelFormFields({ channel, onBack }: { channel?: ChannelDetail; onBac
                                     />
                                 </div>
                             ))}
+                            <div className="space-y-2">
+                                <Label htmlFor={`${idPrefix}-max-context-limit`} className="flex items-center gap-1.5">
+                                    {t('maxContextLimit')}
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <HelpCircle className="size-3.5 cursor-help text-muted-foreground" />
+                                        </TooltipTrigger>
+                                        <TooltipContent side="top" sideOffset={10} align="center" className="max-w-72">
+                                            {t('maxContextLimitHint')}
+                                        </TooltipContent>
+                                    </Tooltip>
+                                </Label>
+                                <Input
+                                    id={`${idPrefix}-max-context-limit`}
+                                    type="number"
+                                    inputMode="numeric"
+                                    min={0}
+                                    step={1}
+                                    value={String(state.max_context_limit)}
+                                    onChange={(e) => {
+                                        const value = Number.parseInt(e.target.value, 10);
+                                        setState({ ...state, max_context_limit: Number.isFinite(value) && value >= 0 ? value : 0 });
+                                    }}
+                                    placeholder="0"
+                                    className="rounded-xl"
+                                />
+                                <p className="text-xs text-muted-foreground">{t('maxContextLimitDesc')}</p>
+                            </div>
                             <div className="space-y-2">
                                 <Label htmlFor={`${idPrefix}-param-override`}>{t('paramOverride')}</Label>
                                 <textarea

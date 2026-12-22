@@ -14,6 +14,7 @@ import (
 	"github.com/bestruirui/octopus/internal/model"
 	"github.com/bestruirui/octopus/internal/op"
 	"github.com/bestruirui/octopus/internal/requesttransform"
+	"github.com/bestruirui/octopus/internal/utils/tokenest"
 	"github.com/gin-contrib/sse"
 	"github.com/gin-gonic/gin"
 	"github.com/looplj/axonhub/llm"
@@ -77,9 +78,14 @@ func Forward(format llm.APIFormat) gin.HandlerFunc {
 
 		// 登记进程内请求状态, 返回的记录是后续全部状态写入和前端可视化推送的入口。
 		// 入站转换器统一解析各协议的思考等级; 解析失败仍由原有转发流程处理请求。
+		// 同时估算本次请求的输入上下文 Token 数, 用于在选路时排除超出最大上下文限制的渠道。
 		reasoningEffort := ""
+		estimatedTokens := int64(0)
 		if parsed, parseErr := inbound.TransformRequest(c.Request.Context(), raw); parseErr == nil {
 			reasoningEffort = parsed.ReasoningEffort
+			estimatedTokens = int64(tokenest.EstimateRequest(parsed))
+		} else {
+			estimatedTokens = int64(tokenest.EstimateRawBody(raw.Body))
 		}
 		request := newRequestState(c.Request.Context(), metadata.Model, reasoningEffort, group.ID, requestProtocol, string(raw.Body), c.GetInt("api_key_id"))
 		ctx := request.requestCtx
@@ -102,8 +108,11 @@ func Forward(format llm.APIFormat) gin.HandlerFunc {
 			}
 
 			// 手动模式取人工指定的成员, 故障转移模式按优先级选择未禁用且不在冷却中的成员。
-			// 没有目标时等待重新选择, 期间人工切换渠道, 补齐成员或成员冷却到期即可让请求继续。
-			item := pickGroupItem(group)
+			// 设置了最大上下文限制的渠道, 若本次估算 Token 超出其限制则直接排除。
+			// 没有目标时等待重新选择, 期间人工切换渠道, 调整渠道最大上下文或成员冷却到期即可让请求继续。
+			item := pickGroupItemSkipping(group, func(it model.GroupItem) bool {
+				return itemExceedsContext(it, estimatedTokens)
+			})
 			if item.ID == 0 {
 				if !request.wait(ctx, group.RelayConfig.MemberRetryIntervalSeconds) {
 					return
@@ -389,6 +398,27 @@ func Forward(format llm.APIFormat) gin.HandlerFunc {
 			return
 		}
 	}
+}
+
+// itemExceedsContext 判断分组成员所属渠道的最大上下文限制是否被本次请求的估算输入 Token 超出。
+// 未设置限制(MaxContextLimit <= 0)时不排除; 渠道缓存查询失败时不排除, 交由后续原有失败重试流程处理。
+func itemExceedsContext(item model.GroupItem, estimatedTokens int64) bool {
+	if estimatedTokens <= 0 {
+		return false
+	}
+	channelID := item.ChannelID
+	if channelID == 0 {
+		grant, err := op.ChannelGrantGet(item.ChannelGrantID)
+		if err != nil || grant.ChannelModel == nil {
+			return false
+		}
+		channelID = grant.ChannelModel.ChannelID
+	}
+	channel, err := op.ChannelGet(channelID)
+	if err != nil {
+		return false
+	}
+	return channel.MaxContextLimit > 0 && estimatedTokens > channel.MaxContextLimit
 }
 
 // rejectRequest 以客户端协议的错误格式返回请求级失败, 用于尚未登记状态因而无需定稿的请求。

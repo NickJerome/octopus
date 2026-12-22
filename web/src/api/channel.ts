@@ -75,6 +75,7 @@ export type ChannelDetail = {
     request_transform: TransformConfig | null;
     channel_proxy: string;
     match_regex: string;
+    max_context_limit: number; // 最大上下文 Token 数，0 表示不限制；估算输入超出该值时请求会排除此渠道。
 };
 
 // ChannelModelStats 是单个渠道模型的累计统计，自带名称。

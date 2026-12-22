@@ -41,6 +41,7 @@ type ChannelConfig struct {
 	ParamOverride            string          `json:"param_override"`                                                                                     // 请求参数覆盖配置; 留空表示不覆盖。
 	RequestTransform         json.RawMessage `json:"request_transform" gorm:"serializer:json;type:text"`                                                 // 最终上游请求的有序改写规则; null 表示不开启。
 	MatchRegex               string          `json:"match_regex"`                                                                                        // 拉取模型列表时的过滤表达式; 留空表示不过滤。
+	MaxContextLimit          int64           `json:"max_context_limit" gorm:"default:0"`                                                                 // 渠道支持的最大上下文 Token 数; 0 表示不限制, 超过该限制的请求会排除此渠道。
 }
 
 // 单个上游渠道的共享配置; 路径按协议分别配置, 凭据由 ChannelKey 提供。

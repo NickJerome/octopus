@@ -66,9 +66,22 @@ func ResetRouteState(groupID int) {
 // pickGroupItem 按分组模式选择本轮目标成员, 没有可用成员时返回零值; group.Items 已按 Priority 升序排列。
 // 渠道是否可用不在此判断: 渠道禁用或缺少密钥由调用方发现并作为一轮失败上报, 该成员随即进入冷却而在后续轮次被跳过。
 func pickGroupItem(group model.Group) model.GroupItem {
+	return pickGroupItemSkipping(group, nil)
+}
+
+// pickGroupItemSkipping 与 pickGroupItem 规则一致, 额外允许单个请求按自身条件跳过成员(如超出渠道最大上下文限制)。
+// 被跳过的成员不会因此进入冷却或丢失其冷却/探测状态; 当前成员或亲和成员被本次请求跳过时仅临时改选其他成员,
+// 不写回分组的 CurrentItemID 与亲和状态, 避免长上下文请求挤占普通请求的路由与亲和。
+func pickGroupItemSkipping(group model.Group, skip func(model.GroupItem) bool) model.GroupItem {
+	skipped := func(item model.GroupItem) bool {
+		return skip != nil && skip(item)
+	}
 	if group.Mode == model.GroupModeManual {
 		for _, item := range group.Items {
 			if item.ID == group.ActiveItemID {
+				if skipped(item) {
+					return model.GroupItem{}
+				}
 				return item
 			}
 		}
@@ -84,15 +97,31 @@ func pickGroupItem(group model.Group) model.GroupItem {
 		route.AffinityUntil = 0
 	}
 
-	// 亲和期内沿用当前成员, 不提前探测已恢复的高优先级成员。
-	if route.CurrentItemID != 0 && route.AffinityUntil > now {
+	currentSkipped := false
+	if route.CurrentItemID != 0 {
+		if current := itemOf(group, route.CurrentItemID); current.ID == 0 || skipped(current) {
+			currentSkipped = true
+		}
+	}
+
+	// 亲和期内沿用当前成员, 不提前探测已恢复的高优先级成员; 当前成员被本次请求跳过时改从候选中临时另选。
+	if route.CurrentItemID != 0 && route.AffinityUntil > now && !currentSkipped {
 		return itemOf(group, route.CurrentItemID)
+	}
+
+	currentInLoop := route.CurrentItemID
+	if currentSkipped {
+		// 当前成员被本次请求跳过时, 循环内不把它视为「已到达当前成员」的停留点。
+		currentInLoop = -1
 	}
 
 	for _, item := range group.Items {
 		// 遍历到当前成员说明比它优先级更高的成员都不可选, 沿用当前成员。
-		if item.ID == route.CurrentItemID {
+		if item.ID == currentInLoop {
 			break
+		}
+		if skipped(item) {
+			continue
 		}
 		deadline, cooling := route.Cooldowns[item.ID]
 		if cooling && deadline > now {
@@ -107,12 +136,16 @@ func pickGroupItem(group model.Group) model.GroupItem {
 			publishRouteLocked(route)
 			return item
 		}
-		route.CurrentItemID = item.ID
-		publishRouteLocked(route)
+		if !currentSkipped {
+			route.CurrentItemID = item.ID
+			publishRouteLocked(route)
+		}
 		return item
 	}
 	if route.CurrentItemID != 0 {
-		return itemOf(group, route.CurrentItemID)
+		if current := itemOf(group, route.CurrentItemID); current.ID != 0 && !skipped(current) {
+			return current
+		}
 	}
 	return model.GroupItem{}
 }

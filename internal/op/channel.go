@@ -110,7 +110,7 @@ func ChannelUpdate(detail *model.ChannelDetail, ctx context.Context) (*model.Cha
 		if err := tx.Model(&model.Channel{}).Where("id = ?", detail.ID).
 			Select("name", "dialect", "enabled", "base_url",
 				"openai_chat_completion_path", "openai_response_path", "anthropic_message_path",
-				"proxy", "channel_proxy", "custom_header", "param_override", "request_transform", "match_regex").
+				"proxy", "channel_proxy", "custom_header", "param_override", "request_transform", "match_regex", "max_context_limit").
 			Updates(&model.Channel{ChannelConfig: detail.ChannelConfig}).Error; err != nil {
 			return fmt.Errorf("failed to update channel: %w", err)
 		}
@@ -177,6 +177,9 @@ func normalizeChannelConfig(config model.ChannelConfig) (model.ChannelConfig, er
 		return config, err
 	}
 	config.MatchRegex = strings.TrimSpace(config.MatchRegex)
+	if config.MaxContextLimit < 0 {
+		config.MaxContextLimit = 0
+	}
 	return config, nil
 }
 
